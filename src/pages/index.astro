@@ -1,0 +1,146 @@
+---
+import Base from '../layouts/Base.astro';
+import ProjectRow from '../components/ProjectRow.astro';
+import Certificates from '../components/Certificates.astro';
+import { profile, projects } from '../data/site';
+
+const statusLine = profile.city
+  ? `${profile.status}, based in ${profile.city}.`
+  : `${profile.status}.`;
+const githubLabel = profile.github.replace(/^https?:\/\//, '');
+const linkedinLabel = profile.linkedin.replace(/^https?:\/\/(www\.)?/, '');
+const year = new Date().getFullYear();
+---
+
+<Base title={`${profile.name} · Web developer`} description={`${profile.name}. ${profile.intro}`}>
+  <main class="page">
+    <header class="intro wrap">
+      <h1 class="intro__name">{profile.name}</h1>
+      <p class="intro__lede">{profile.intro}</p>
+      <p class="intro__status">{statusLine}</p>
+      <nav class="intro__links link-row" aria-label="Quick links">
+        <a href="#projects">Projects</a>
+        <a href={profile.github} rel="me">GitHub</a>
+        <a href={`mailto:${profile.email}`}>{profile.email}</a>
+      </nav>
+    </header>
+
+    <section class="section wrap" id="projects" aria-labelledby="projects-title" tabindex="-1">
+      <h2 class="section__title" id="projects-title">Projects</h2>
+      <div class="projects">
+        {projects.map((p, i) => <ProjectRow project={p} index={i} />)}
+      </div>
+    </section>
+
+    <section class="section wrap" id="certificates" aria-labelledby="certificates-title">
+      <h2 class="section__title" id="certificates-title">Certificates</h2>
+      <Certificates />
+    </section>
+
+    <section class="section wrap" id="contact" aria-labelledby="contact-title">
+      <h2 class="section__title" id="contact-title">Contact</h2>
+      <dl class="contact">
+        <div class="contact__row">
+          <dt>Email</dt>
+          <dd><a href={`mailto:${profile.email}`}>{profile.email}</a></dd>
+        </div>
+        <div class="contact__row">
+          <dt>GitHub</dt>
+          <dd><a href={profile.github} rel="me">{githubLabel}</a></dd>
+        </div>
+        {
+          profile.linkedin && (
+            <div class="contact__row">
+              <dt>LinkedIn</dt>
+              <dd><a href={profile.linkedin} rel="me">{linkedinLabel}</a></dd>
+            </div>
+          )
+        }
+      </dl>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <p>&copy; {year} {profile.name}</p>
+  </footer>
+</Base>
+
+<script>
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const CLOSE_MS = 220;
+
+  /* ---------- Project details disclosure ---------- */
+  document.querySelectorAll<HTMLButtonElement>('.disclosure__toggle').forEach((btn) => {
+    const panel = document.getElementById(btn.getAttribute('aria-controls') ?? '');
+    if (!panel) return;
+    panel.inert = true; // collapsed content stays out of the tab order
+
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      panel.toggleAttribute('data-open', open);
+      panel.inert = !open;
+    });
+  });
+
+  /* ---------- Certificate preview dialog ---------- */
+  const dialog = document.getElementById('cert-preview') as HTMLDialogElement | null;
+
+  if (dialog && typeof dialog.showModal === 'function') {
+    const img = document.createElement('img');
+    img.className = 'preview__img';
+    img.decoding = 'async';
+    let imgAttached = false;
+    const title = dialog.querySelector<HTMLElement>('.preview__title')!;
+    const meta = dialog.querySelector<HTMLElement>('.preview__meta')!;
+    let opener: HTMLElement | null = null;
+    let closeTimer: number | undefined;
+
+    const open = (link: HTMLAnchorElement) => {
+      window.clearTimeout(closeTimer);
+      const { title: t = '', issuer = '', date = '', width = '', height = '' } = link.dataset;
+      opener = link;
+      title.textContent = t;
+      meta.textContent = `${issuer}, ${date}`;
+      img.width = Number(width);
+      img.height = Number(height);
+      img.alt = `Certificate: ${t}, issued by ${issuer} on ${date}`;
+      img.src = link.href;
+      if (!imgAttached) {
+        dialog.append(img);
+        imgAttached = true;
+      }
+      dialog.showModal();
+      // Next frame, so the transition runs from the closed state.
+      requestAnimationFrame(() => requestAnimationFrame(() => dialog.classList.add('is-open')));
+    };
+
+    const close = () => {
+      if (!dialog.open) return;
+      dialog.classList.remove('is-open');
+      const finish = () => {
+        dialog.close();
+        opener?.focus();
+      };
+      if (reduceMotion.matches) finish();
+      else closeTimer = window.setTimeout(finish, CLOSE_MS);
+    };
+
+    document.querySelectorAll<HTMLAnchorElement>('[data-cert-open]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // allow new-tab
+        e.preventDefault();
+        open(link);
+      });
+    });
+
+    dialog.querySelector('[data-cert-close]')?.addEventListener('click', close);
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault(); // Esc: run the animated close instead
+      close();
+    });
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) close(); // click on backdrop
+    });
+  }
+</script>

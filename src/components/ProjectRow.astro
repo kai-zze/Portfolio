@@ -1,0 +1,116 @@
+---
+import { Image } from 'astro:assets';
+import type { Project, Shot } from '../data/site';
+
+interface Props {
+  project: Project;
+  index: number;
+}
+const { project, index } = Astro.props;
+const { id, name, summary, role, stack, status, links, layout, shots } = project;
+
+const hasDetails = stack.length > 0 || status !== '' || links.length > 0;
+const panelId = `${id}-details`;
+
+// The first project can sit inside the first screen on large displays.
+const loading = index === 0 ? 'eager' : 'lazy';
+
+function sizesFor(shot: Shot): string {
+  if (shot.kind === 'phone') return '(min-width: 56rem) 15rem, 30vw';
+  if (shot.kind === 'document') return '(min-width: 56rem) 22rem, 92vw';
+  if (layout === 'wide') return '(min-width: 76rem) 70rem, 92vw';
+  return '(min-width: 76rem) 46rem, (min-width: 56rem) 60vw, 92vw';
+}
+
+const placeholderLabel: Record<Shot['kind'], string> = {
+  phone: 'Phone screenshot to be added',
+  desktop: 'Screenshot to be added',
+  document: 'Page scan to be added',
+};
+---
+
+<article class={`project project--${layout}`} aria-labelledby={`${id}-title`}>
+  <div class="project__text">
+    <h3 id={`${id}-title`} class="project__name">{name}</h3>
+    {summary && <p class="project__summary">{summary}</p>}
+
+    <dl class="facts">
+      <div class="facts__row">
+        <dt>Role</dt>
+        <dd>{role}</dd>
+      </div>
+    </dl>
+
+    {
+      hasDetails && (
+        <div class="disclosure">
+          <button
+            class="disclosure__toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls={panelId}
+          >
+            <span class="disclosure__label">Project details</span>
+            <span class="disclosure__icon" aria-hidden="true" />
+          </button>
+          <div class="disclosure__panel" id={panelId}>
+            <div class="disclosure__inner">
+              <dl class="facts facts--details">
+                {stack.length > 0 && (
+                  <div class="facts__row">
+                    <dt>Stack</dt>
+                    <dd>
+                      <ul class="stack" role="list">
+                        {stack.map((s) => <li>{s}</li>)}
+                      </ul>
+                    </dd>
+                  </div>
+                )}
+                {status && (
+                  <div class="facts__row">
+                    <dt>Status</dt>
+                    <dd>{status}</dd>
+                  </div>
+                )}
+                {links.length > 0 && (
+                  <div class="facts__row">
+                    <dt>Links</dt>
+                    <dd class="link-row">
+                      {links.map((l) => <a href={l.href}>{l.label}</a>)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          </div>
+        </div>
+      )
+    }
+  </div>
+
+  <div class="project__media">
+    {
+      shots.map((shot) => (
+        <figure class={`shot shot--${shot.kind}`}>
+          {shot.src ? (
+            <Image
+              src={shot.src}
+              alt={shot.alt ?? ''}
+              format="webp"
+              quality={78}
+              widths={[360, 640, 960, 1400, 1800].filter((w) => w <= shot.src!.width)}
+              sizes={sizesFor(shot)}
+              loading={loading}
+              decoding="async"
+            />
+          ) : (
+            <div class="shot__placeholder">
+              <span>{placeholderLabel[shot.kind]}</span>
+            </div>
+          )}
+          {shot.caption && <figcaption>{shot.caption}</figcaption>}
+        </figure>
+      ))
+    }
+  </div>
+</article>

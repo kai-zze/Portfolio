@@ -1,0 +1,56 @@
+---
+import { getImage } from 'astro:assets';
+import { certificates, formatDate } from '../data/site';
+
+const sorted = [...certificates].sort((a, b) => b.date.localeCompare(a.date));
+
+// One optimized WebP per certificate, used both as the no-JS link target and
+// as the preview image in the dialog.
+const items = await Promise.all(
+  sorted.map(async (c) => {
+    const img = await getImage({ src: c.image, width: 1600, format: 'webp', quality: 80 });
+    return {
+      ...c,
+      href: img.src,
+      width: img.attributes.width ?? 1600,
+      height: img.attributes.height ?? Math.round((1600 * c.image.height) / c.image.width),
+    };
+  }),
+);
+---
+
+<ol class="certs" role="list">
+  {
+    items.map((c) => (
+      <li class="certs__item">
+        <a
+          class="certs__title"
+          href={c.href}
+          data-cert-open
+          data-title={c.title}
+          data-issuer={c.issuer}
+          data-date={formatDate(c.date)}
+          data-width={c.width}
+          data-height={c.height}
+        >
+          {c.title}
+        </a>
+        <span class="certs__issuer">{c.issuer}</span>
+        <time class="certs__date" datetime={c.date}>
+          {formatDate(c.date)}
+        </time>
+      </li>
+    ))
+  }
+</ol>
+
+<dialog class="preview" id="cert-preview" aria-labelledby="cert-preview-title">
+  <div class="preview__bar">
+    <div>
+      <p class="preview__title" id="cert-preview-title"></p>
+      <p class="preview__meta"></p>
+    </div>
+    <button class="preview__close" type="button" data-cert-close>Close</button>
+  </div>
+  <!-- The preview image element is created by script when a certificate is opened. -->
+</dialog>
